@@ -1,0 +1,153 @@
+# Makefile for Runable Synthesizer Pro
+#
+# Targets:
+#   make          - Build professional version with UI
+#   make basic    - Build basic version (audio only)
+#   make all      - Build both versions
+#   make clean    - Remove build artifacts
+#   make install  - Install to system (requires sudo)
+#   make uninstall- Remove from system
+#   make test     - Run basic functionality tests
+#   make package  - Create distribution package
+
+CC = gcc
+CFLAGS = -Wall -Wextra -std=c99
+CFLAGS_BASIC = $(CFLAGS) -O2
+CFLAGS_PRO = $(CFLAGS) -O3 -DUSE_SDL
+
+LIBS_BASIC = -lportaudio -lm
+LIBS_PRO = -lportaudio -lSDL2 -lSDL2_ttf -lm
+
+SRC_BASIC = synth.c
+SRC_PRO = synth_pro.c
+
+TARGET_BASIC = synth
+TARGET_PRO = synth_pro
+
+INSTALL_DIR = /usr/local/bin
+DOCS = README_PRO.md DSP_THEORY.md
+PACKAGE_NAME = runable-synth-pro-2.0
+
+# Colors for output
+BLUE = \033[0;34m
+GREEN = \033[0;32m
+NC = \033[0m # No Color
+
+# Default target: professional version
+all: $(TARGET_PRO) $(TARGET_BASIC)
+
+$(TARGET_PRO): $(SRC_PRO)
+	@echo "$(BLUE)Building Runable Synthesizer Pro...$(NC)"
+	$(CC) $(CFLAGS_PRO) $(SRC_PRO) -o $(TARGET_PRO) $(LIBS_PRO)
+	@echo "$(GREEN)✓ Professional version built: ./$(TARGET_PRO)$(NC)"
+
+$(TARGET_BASIC): $(SRC_BASIC)
+	@echo "$(BLUE)Building basic version...$(NC)"
+	$(CC) $(CFLAGS_BASIC) $(SRC_BASIC) -o $(TARGET_BASIC) $(LIBS_BASIC)
+	@echo "$(GREEN)✓ Basic version built: ./$(TARGET_BASIC)$(NC)"
+
+basic: $(TARGET_BASIC)
+
+pro: $(TARGET_PRO)
+
+# Installation
+install: $(TARGET_PRO)
+	@echo "$(BLUE)Installing to $(INSTALL_DIR)...$(NC)"
+	@if [ "$$(id -u)" != "0" ]; then \
+		echo "$(GREEN)Using sudo for installation...$(NC)"; \
+		sudo install -m 755 $(TARGET_PRO) $(INSTALL_DIR)/$(TARGET_PRO); \
+	else \
+		install -m 755 $(TARGET_PRO) $(INSTALL_DIR)/$(TARGET_PRO); \
+	fi
+	@echo "$(GREEN)✓ Installed to $(INSTALL_DIR)/$(TARGET_PRO)$(NC)"
+	@echo "$(GREEN)  You can now run 'synth_pro' from anywhere$(NC)"
+
+uninstall:
+	@echo "$(BLUE)Uninstalling from $(INSTALL_DIR)...$(NC)"
+	@if [ "$$(id -u)" != "0" ]; then \
+		sudo rm -f $(INSTALL_DIR)/$(TARGET_PRO); \
+	else \
+		rm -f $(INSTALL_DIR)/$(TARGET_PRO); \
+	fi
+	@echo "$(GREEN)✓ Uninstalled$(NC)"
+
+# Clean build artifacts
+clean:
+	@echo "$(BLUE)Cleaning build artifacts...$(NC)"
+	rm -f $(TARGET_PRO) $(TARGET_BASIC)
+	rm -f *.o
+	rm -rf $(PACKAGE_NAME) $(PACKAGE_NAME).tar.gz
+	@echo "$(GREEN)✓ Clean complete$(NC)"
+
+# Quick functionality test
+test: $(TARGET_PRO)
+	@echo "$(BLUE)Running tests...$(NC)"
+	@if [ -x "./$(TARGET_PRO)" ]; then \
+		echo "$(GREEN)✓ Executable exists and is runnable$(NC)"; \
+	else \
+		echo "$(RED)✗ Executable not found or not executable$(NC)"; \
+		exit 1; \
+	fi
+	@SIZE=$$(stat -c%s "./$(TARGET_PRO)" 2>/dev/null || stat -f%z "./$(TARGET_PRO)" 2>/dev/null); \
+	if [ $$SIZE -gt 10000 ]; then \
+		echo "$(GREEN)✓ Binary size: $$SIZE bytes$(NC)"; \
+	else \
+		echo "$(RED)✗ Binary size too small$(NC)"; \
+		exit 1; \
+	fi
+	@if command -v ldd >/dev/null 2>&1; then \
+		echo "$(BLUE)Checking dependencies...$(NC)"; \
+		if ldd ./$(TARGET_PRO) | grep -q "portaudio"; then \
+			echo "$(GREEN)✓ PortAudio linked$(NC)"; \
+		fi; \
+		if ldd ./$(TARGET_PRO) | grep -q "SDL2"; then \
+			echo "$(GREEN)✓ SDL2 linked$(NC)"; \
+		fi; \
+	fi
+	@echo "$(GREEN)✓ All tests passed$(NC)"
+
+# Create distribution package
+package: clean all
+	@echo "$(BLUE)Creating distribution package...$(NC)"
+	@mkdir -p $(PACKAGE_NAME)
+	@cp $(TARGET_PRO) $(TARGET_BASIC) $(PACKAGE_NAME)/
+	@cp $(SRC_PRO) $(SRC_BASIC) $(PACKAGE_NAME)/
+	@cp $(DOCS) $(PACKAGE_NAME)/ 2>/dev/null || true
+	@cp Makefile_pro $(PACKAGE_NAME)/Makefile
+	@cp install.sh $(PACKAGE_NAME)/ 2>/dev/null || true
+	@echo "Runable Synthesizer Pro v2.0" > $(PACKAGE_NAME)/VERSION
+	@tar czf $(PACKAGE_NAME).tar.gz $(PACKAGE_NAME)
+	@echo "$(GREEN)✓ Package created: $(PACKAGE_NAME).tar.gz$(NC)"
+	@rm -rf $(PACKAGE_NAME)
+
+# Display information
+info:
+	@echo "$(BLUE)Runable Synthesizer Pro - Build System$(NC)"
+	@echo ""
+	@echo "Available targets:"
+	@echo "  make          - Build professional version (default)"
+	@echo "  make all      - Build both versions"
+	@echo "  make basic    - Build basic version (audio only)"
+	@echo "  make pro      - Build professional version"
+	@echo "  make install  - Install to system"
+	@echo "  make uninstall- Remove from system"
+	@echo "  make clean    - Remove build artifacts"
+	@echo "  make test     - Run basic tests"
+	@echo "  make package  - Create distribution package"
+	@echo "  make info     - Show this message"
+	@echo ""
+	@echo "Current configuration:"
+	@echo "  CC:           $(CC)"
+	@echo "  CFLAGS_PRO:   $(CFLAGS_PRO)"
+	@echo "  LIBS_PRO:     $(LIBS_PRO)"
+	@echo "  INSTALL_DIR:  $(INSTALL_DIR)"
+
+# Run the professional version
+run: $(TARGET_PRO)
+	@echo "$(BLUE)Starting Runable Synthesizer Pro...$(NC)"
+	./$(TARGET_PRO)
+
+# Development: rebuild and run
+dev: clean $(TARGET_PRO) run
+
+.PHONY: all basic pro install uninstall clean test package info run dev
